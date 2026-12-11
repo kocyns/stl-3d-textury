@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STL &rarr; Prostorová 3D Textura (Průniky) &rarr; 3MF pro Bambu Studio</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/three@0.160.0/build/three.min.js';"></script>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #141e33;
+    --border: #26354d;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --cyan: #38bdf8;
+    --success: #10b981;
+    --success-hover: #059669;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    display: flex;
+    height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+  }
+  .sidebar {
+    width: 415px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .sidebar::-webkit-scrollbar { width: 6px; }
+  .sidebar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  h1 { font-size: 16px; margin: 0 0 2px 0; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { font-size: 11.5px; color: var(--muted); margin: 0; }
+  .card {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cyan);
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  label { font-size: 11.5px; color: #cbd5e1; display: block; margin-bottom: 3px; font-weight: 500; }
+  input[type="file"], select, input[type="number"] {
+    width: 100%;
+    background: #0b1120;
+    border: 1px solid #334155;
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  optgroup { background: #0f172a; color: #38bdf8; font-style: normal; font-weight: 700; }
+  option { background: #0b1120; color: #f8fafc; font-weight: 400; }
+  input[type="color"] {
+    width: 100%;
+    height: 28px;
+    background: #0b1120;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 2px;
+    cursor: pointer;
+  }
+  .slider-row { display: flex; flex-direction: column; gap: 2px; }
+  .slider-header { display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1; }
+  .slider-header span:last-child { font-family: ui-monospace, monospace; color: var(--cyan); font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; }
+  .row { display: flex; gap: 7px; }
+  .col { flex: 1; }
+  button {
+    width: 100%;
+    padding: 7px 9px;
+    border: none;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:active { transform: translateY(1px); }
+  button.secondary { background: #26354d; color: #e2e8f0; }
+  button.secondary:hover { background: #334155; }
+  button.success { background: var(--success); font-size: 13px; padding: 10px; color: #042f2e; font-weight: 700; }
+  button.success:hover { background: var(--success-hover); color: #fff; }
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #e2e8f0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .checkbox-row input { width: auto; accent-color: var(--accent); cursor: pointer; }
+  .pattern-desc {
+    font-size: 11px;
+    color: #94a3b8;
+    background: rgba(11, 17, 32, 0.7);
+    border-left: 2px solid var(--cyan);
+    padding: 4px 8px;
+    border-radius: 0 4px 4px 0;
+    line-height: 1.35;
+  }
+  .workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: radial-gradient(circle at center, #111c33 0%, #070b14 100%);
+    min-width: 0;
+  }
+  .topbar {
+    padding: 8px 14px;
+    background: rgba(20, 30, 51, 0.95);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+    z-index: 5;
+    flex-wrap: wrap;
+  }
+  .badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .badge {
+    background: #0b1120;
+    border: 1px solid #334155;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+  }
+  .badge.ok { border-color: rgba(16, 185, 129, 0.45); color: #34d399; }
+  .viewport-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+  #threeContainer {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #threeContainer:active { cursor: grabbing; }
+  .pane-overlay-top {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 3;
+    gap: 8px;
+  }
+  .pane-tag {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    color: #e2e8f0;
+    pointer-events: auto;
+  }
+  .pane-controls {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .pane-controls button {
+    width: auto;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    background: rgba(20, 30, 51, 0.92);
+    border: 1px solid #334155;
+    color: #cbd5e1;
+  }
+  .pane-controls button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .pane-overlay-bottom {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .status-banner {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e293b;
+    border: 1px solid var(--cyan);
+    color: #f8fafc;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    z-index: 100;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="statusBanner" class="status-banner">Generuji 3MF...</div>
+
+<div class="sidebar">
+  <div>
+    <h1>Prostorová 3D Textura &rarr; STL &rarr; 3MF</h1>
+    <p class="subtitle">Objemové pole F(x,y,z) propisující barvu z průniků s povrchem</p>
+  </div>
+
+  <!-- 1. IMPORT STL -->
+  <div class="card">
+    <div class="card-title">
+      <span>1. 3D Model (.STL)</span>
+      <span id="stlNameTag" style="color:#94a3b8; font-weight:500; text-transform:none;">Ukázkový model</span>
+    </div>
+
+    <div>
+      <label>Nahrát vlastní .STL soubor (binární i ASCII)</label>
+      <input type="file" id="stlFileInput" accept=".stl">
+    </div>
+
+    <div class="row">
+      <button class="secondary" onclick="loadBuiltInDemo('box')">Štítek 85&times;45</button>
+      <button class="secondary" onclick="loadBuiltInDemo('vase')">Kroucená váza</button>
+      <button class="secondary" onclick="loadBuiltInDemo('pebble')">Organický kámen</button>
+    </div>
+
+    <div>
+      <label>Kde se mají průniky propisovat (ochrana podstavy)</label>
+      <select id="surfaceZone" onchange="updateShaderUniforms()">
+        <option value="all">Celý povrch modelu (360&deg; beze švů)</option>
+        <option value="no_bottom">Vše kromě spodní podstavy (-Z)</option>
+        <option value="sides_only">Pouze boční stěny / plášť</option>
+        <option value="top_only">Pouze horní plochy (+Z)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 2. PROSTOROVÁ 3D TEXTURA F(x, y, z) -->
+  <div class="card">
+    <div class="card-title"><span>2. Prostorová 3D textura F(x,y,z)</span></div>
+
+    <div class="row">
+      <div class="col" style="flex: 1.35;">
+        <label>Typ 3D struktury v prostoru</label>
+        <select id="fieldType" onchange="updateShaderUniforms()">
+          <optgroup label="Minimální plochy (TPMS labyrinty)">
+            <option value="gyroid_3d">3D Gyroid (TPMS vlny)</option>
+            <option value="schwarz_d">3D Schwarz D (Diamond)</option>
+            <option value="schwarz_p">3D Schwarz P (Primitive)</option>
+            <option value="lidinoid_3d">3D Lidinoid (Dvojitý labyrint)</option>
+          </optgroup>
+          <optgroup label="Přírodní a minerální 3D struktury">
+            <option value="wood_3d">3D Letokruhy (Masivní dřevo)</option>
+            <option value="noise_3d">3D Mramor &amp; Topografie</option>
+            <option value="terrazzo_3d">3D Terazzo (Minerální úlomky)</option>
+            <option value="cracks_3d">3D Praskliny / Láva (Kintsugi)</option>
+            <option value="sediment_3d">3D Geologické sedimenty (Se zlomem)</option>
+          </optgroup>
+          <optgroup label="Buněčné a prostorové tvary">
+            <option value="voronoi_3d">3D Buněčná pěna (Voronoi)</option>
+            <option value="spheres_3d">3D Koule v prostoru</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="col" style="flex: 0.95;">
+        <label>Režim průniku</label>
+        <select id="fieldStyle" onchange="updateShaderUniforms()">
+          <option value="shell">Tenké stěny / Linie</option>
+          <option value="solid">Plné 3D objemy</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="patternDesc" class="pattern-desc">Spojitý trojnásobně periodický labyrint bez samopřetínání.</div>
+
+    <div class="row">
+      <div class="col slider-row">
+        <div class="slider-header"><span>Měřítko 3D buňky</span><span id="valScaleMm">16.0 mm</span></div>
+        <input type="range" id="scaleMm" min="4.0" max="60.0" step="0.5" value="16.0" oninput="updateShaderUniforms()">
+      </div>
+      <div class="col slider-row">
+        <div class="slider-header"><span>Tloušťka / Podíl</span><span id="valFillRatio">34%</span></div>
+        <input type="range" id="fillRatio" min="0.08" max="0.88" step="0.02" value="0.34" oninput="updateShaderUniforms()">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col slider-row">
+        <div class="slider-header"><span>Posun 3D pole X</span><span id="valOffX">0 mm</span></div>
+        <input type="range" id="offX" min="-50" max="50" step="1" value="0" oninput="updateShaderUniforms()">
+      </div>
+      <div class="col slider-row">
+        <div class="slider-header"><span>Posun 3D pole Y</span><span id="valOffY">0 mm</span></div>
+        <input type="range" id="offY" min="-50" max="50" step="1" value="0" oninput="updateShaderUniforms()">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col slider-row">
+        <div class="slider-header"><span>Posun 3D pole Z</span><span id="valOffZ">0 mm</span></div>
+        <input type="range" id="offZ" min="-50" max="50" step="1" value="0" oninput="updateShaderUniforms()">
+      </div>
+      <div class="col slider-row">
+        <div class="slider-header"><span>Náklon 3D pole</span><span id="valTiltDeg">22&deg;</span></div>
+        <input type="range" id="tiltDeg" min="-90" max="90" step="1" value="22" oninput="updateShaderUniforms()">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <button class="secondary" onclick="regenerateSeed()">Nová 3D struktura (Seed)</button>
+      </div>
+    </div>
+
+    <!-- VIZUALIZACE ŘEZU 3D POLEM -->
+    <div style="border-top: 1px solid #1e293b; padding-top: 7px; display:flex; flex-direction:column; gap:6px;">
+      <label class="checkbox-row">
+        <input type="checkbox" id="showSlicePlane" checked onchange="toggleSlicePlane()">
+        <span>Zobrazit řez 3D polem v prostoru (vizualizace)</span>
+      </label>
+      <div class="slider-row" id="sliceSliderRow">
+        <div class="slider-header"><span>Výška řezu 3D polem (Z)</span><span id="valSliceZ">2.5 mm</span></div>
+        <input type="range" id="sliceZ" min="0" max="100" step="0.2" value="2.5" oninput="updateSlicePlanePos()">
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. EXPORT 3MF PRO BAMBU STUDIO -->
+  <div class="card">
+    <div class="card-title"><span>3. Barvy &amp; Export 3MF pro Bambu Studio</span></div>
+
+    <div class="row">
+      <div class="col">
+        <label>Barva základu</label>
+        <input type="color" id="colorBase" value="#334155" oninput="updateShaderUniforms()">
+      </div>
+      <div class="col">
+        <label>Barva průniku (3D vzor)</label>
+        <input type="color" id="colorPattern" value="#38bdf8" oninput="updateShaderUniforms()">
+      </div>
+    </div>
+
+    <div>
+      <label>Režim 3MF geometrie pro Bambu Studio</label>
+      <select id="exportMode3mf" onchange="onExportModeChanged()">
+        <option value="multicolor">Dvoubarevný 3MF (barva z průniku pro AMS)</option>
+        <option value="relief">Reliéfní 3MF (3D vystouplý/zapuštěný + barva)</option>
+        <option value="assembly">3MF Sestava (Model + Průnikový díl)</option>
+      </select>
+    </div>
+
+    <div id="reliefControls" class="slider-row" style="display:none;">
+      <div class="slider-header"><span>Výška / hloubka reliéfu</span><span id="valReliefMm">+0.50 mm</span></div>
+      <input type="range" id="reliefMm" min="-2.0" max="2.0" step="0.1" value="0.5" oninput="updateLabels()">
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-header"><span>Jemnost hran průniku v 3D síti</span><span id="valEdgeDetail">0.50 mm</span></div>
+      <input type="range" id="edgeDetailMm" min="0.25" max="1.2" step="0.05" value="0.50" oninput="updateLabels()">
+    </div>
+
+    <button class="success" onclick="export3MFForBambu()">Stáhnout .3MF pro Bambu Studio</button>
+
+    <div class="hint">
+      <strong>Princip 3D průniku:</strong> Vzor není lepený po stěnách, ale prochází celým objemem. Kdekoli povrch STL modelu protne 3D pole, propíše se barva bez jakýchkoli švů.
+    </div>
+  </div>
+</div>
+
+<div class="workspace">
+  <div class="topbar">
+    <div style="font-weight:600; color:#e2e8f0;">3D Náhled průniku prostorové textury s povrchem STL</div>
+    <div class="badges">
+      <span class="badge ok" id="stlDimBadge">STL: 85.0 &times; 45.0 &times; 5.0 mm</span>
+      <span class="badge" id="triCountBadge">Trojúhelníky: 0</span>
+    </div>
+  </div>
+
+  <div class="viewport-wrap">
+    <div class="pane-overlay-top">
+      <div class="pane-tag">Real-time GLSL 3D objemový shader (shodný s exportem 3MF)</div>
+      <div class="pane-controls">
+        <button id="btnWireframe" onclick="toggleWireframe()">Drátěný model</button>
+        <button onclick="resetCamera()">Vycentrovat kameru</button>
+      </div>
+    </div>
+    <div id="threeContainer"></div>
+    <div class="pane-overlay-bottom">Levé tlačítko: otočit &bull; Kolečko: zoom &bull; Pravé: posun</div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// GLOBÁLNÍ STAV APLIKACE
+// ============================================================================
+let randomSeed = 42;
+
+let meshData = {
+  name: 'stitek_85x45x5mm',
+  vertices: [],   // [{x, y, z}]
+  triangles: [],  // [{v0, v1, v2, nx, ny, nz}]
+  bounds: { minX: -42.5, maxX: 42.5, minY: -22.5, maxY: 22.5, minZ: 0, maxZ: 5, sizeX: 85, sizeY: 45, sizeZ: 5 }
+};
+
+let scene, camera, renderer, threeMesh, threeWireframe, slicePlaneMesh, boundingBoxHelper;
+let customShaderUniforms = null;
+let sliceShaderUniforms = null;
+let isWireframe = false;
+
+let orbitState = { theta: -0.85, phi: 0.82, radius: 130, targetX: 0, targetY: 0, targetZ: 2.5 };
+let pointerState = { isDown: false, button: 0, lastX: 0, lastY: 0 };
+
+const FIELD_MAP = {
+  gyroid_3d: 0,
+  wood_3d: 1,
+  noise_3d: 2,
+  voronoi_3d: 3,
+  spheres_3d: 4,
+  schwarz_d: 5,
+  schwarz_p: 6,
+  lidinoid_3d: 7,
+  terrazzo_3d: 8,
+  cracks_3d: 9,
+  sediment_3d: 10
+};
+
+const FIELD_DESCRIPTIONS = {
+  gyroid_3d: 'Spojitý trojnásobně periodický labyrint (TPMS) s plynulými vlnami.',
+  schwarz_d: 'Křižující se diagonální kanálky (Diamond) — na šikmých stěnách tvoří kosočtvercové pletivo.',
+  schwarz_p: 'Prostorová mřížka dutých koulí propojených hrdly — vytváří zaoblené šachovnice a kapky.',
+  lidinoid_3d: 'Organický TPMS labyrint s dvojitými stěnami připomínajícími propletené stuhy.',
+  wood_3d: 'Soustředné 3D válcové vrstvy deformované šumem jako řez masivním kmenem.',
+  noise_3d: '3D fraktální šum vytvářející přírodní mramorové žíly a topografické vrstevnice.',
+  terrazzo_3d: 'Náhodně natočené mnohostěny v prostoru — průnikem vzniknou ostré střepy litého kamene.',
+  cracks_3d: 'Ostré 3D hřebeny inverzního šumu tvořící síť prasklin (Kintsugi) nebo lávových žil.',
+  sediment_3d: 'Zvlněné geologické vrstvy s tektonickým zlomem (střihem) připomínající pískovcové útesy.',
+  voronoi_3d: 'Prostorové buňky kolem náhodných jader — tenké stěny pěny nebo kulovité póry.',
+  spheres_3d: 'Náhodně velké 3D koule rozptýlené v objemu — kruhové prstence či puntíky.'
+};
+
+const ZONE_MAP = {
+  all: 0,
+  no_bottom: 1,
+  sides_only: 2,
+  top_only: 3
+};
+
+// ============================================================================
+// SDÍLENÁ GLSL FUNKCE PRO PROSTOROVÉ 3D POLE F(x, y, z)
+// ============================================================================
+const GLSL_VOLUMETRIC_FUNCTIONS = `
+  uniform int uFieldType;
+  uniform int uIsSolid;
+  uniform int uZoneMode;
+  uniform float uScaleMm;
+  uniform float uFillRatio;
+  uniform vec3 uOffset;
+  uniform float uTiltRad;
+  uniform float uSeedOffset;
+  uniform float uMinZ;
+
+  float hash31(vec3 p) {
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+  }
+
+  vec3 hash33(vec3 p) {
+    vec3 q = vec3(
+      dot(p, vec3(127.1, 311.7, 74.7)),
+      dot(p, vec3(269.5, 183.3, 246.1)),
+      dot(p, vec3(113.5, 271.9, 124.6))
+    );
+    return fract(sin(q) * 43758.5453123);
+  }
+
+  float noise3D(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+
+    float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+
+    float nx00 = mix(n000, n100, u.x);
+    float nx10 = mix(n010, n110, u.x);
+    float nx01 = mix(n001, n101, u.x);
+    float nx11 = mix(n011, n111, u.x);
+
+    float nxy0 = mix(nx00, nx10, u.y);
+    float nxy1 = mix(nx01, nx11, u.y);
+
+    return mix(nxy0, nxy1, u.z);
+  }
+
+  float fbm3D(vec3 p) {
+    float v = 0.0;
+    float a = 0.55;
+    vec3 q = p;
+    for (int i = 0; i < 3; i++) {
+      v += a * noise3D(q);
+      q = q * 2.03 + vec3(13.1, 7.7, 5.3);
+      a *= 0.48;
+    }
+    return v;
+  }
+
+  float ridgedFbm3D(vec3 p) {
+    float v = 0.0;
+    float a = 0.58;
+    vec3 q = p;
+    for (int i = 0; i < 3; i++) {
+      float n = 1.0 - abs(2.0 * noise3D(q) - 1.0);
+      n = n * n;
+      v += a * n;
+      q = q * 2.07 + vec3(17.3, 9.1, 23.7);
+      a *= 0.46;
+    }
+    return v;
+  }
+
+  bool isZoneAllowed(vec3 pos, vec3 nrm) {
+    if (uZoneMode == 1) {
+      if (nrm.z < -0.7 && pos.z <= uMinZ + 0.15) return false;
+    } else if (uZoneMode == 2) {
+      if (abs(nrm.z) >= 0.65) return false;
+    } else if (uZoneMode == 3) {
+      if (nrm.z <= 0.65) return false;
+    }
+    return true;
+  }
+
+  float eval3DPattern(vec3 worldPos, vec3 nrm, bool checkZone) {
+    if (checkZone && !isZoneAllowed(worldPos, nrm)) return 0.0;
+
+    vec3 p = worldPos - uOffset;
+    float c = cos(uTiltRad);
+    float s = sin(uTiltRad);
+    vec3 p1 = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+    vec3 p2 = vec3(p1.x * c - p1.y * s, p1.x * s + p1.y * c, p1.z);
+
+    vec3 q = (p2 / max(1.0, uScaleMm)) + vec3(uSeedOffset);
+
+    if (uFieldType == 0) {
+      // 3D GYROID (TPMS)
+      vec3 gq = q * 6.2831853;
+      float g = sin(gq.x) * cos(gq.y) + sin(gq.y) * cos(gq.z) + sin(gq.z) * cos(gq.x);
+      if (uIsSolid == 0) {
+        return abs(g) < (uFillRatio * 1.45) ? 1.0 : 0.0;
+      } else {
+        return ((g + 1.5) / 3.0) > (1.0 - uFillRatio) ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 1) {
+      // 3D LETOKRUHY (Masivní dřevo / vrstvy)
+      float warp = fbm3D(q * 0.75);
+      float r = length(q.xy) * 1.4 + warp * 2.6 + q.z * 0.25;
+      float wave = abs(2.0 * fract(r) - 1.0);
+      if (uIsSolid == 0) {
+        return wave < uFillRatio ? 1.0 : 0.0;
+      } else {
+        return fract(r) < uFillRatio ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 2) {
+      // 3D MRAMOR & TOPOGRAFIE
+      float n = fbm3D(q * 1.15);
+      if (uIsSolid == 0) {
+        float bands = abs(sin(n * 12.56637));
+        return bands < uFillRatio ? 1.0 : 0.0;
+      } else {
+        return n > (1.0 - uFillRatio * 0.85) ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 3) {
+      // 3D VORONOI / BUNĚČNÁ PĚNA
+      vec3 ip = floor(q);
+      vec3 fp = fract(q);
+      float d1 = 8.0;
+      float d2 = 8.0;
+      for (int dz = -1; dz <= 1; dz++) {
+        for (int dy = -1; dy <= 1; dy++) {
+          for (int dx = -1; dx <= 1; dx++) {
+            vec3 off = vec3(float(dx), float(dy), float(dz));
+            vec3 rnd = hash33(ip + off);
+            vec3 diff = off + rnd - fp;
+            float d = length(diff);
+            if (d < d1) {
+              d2 = d1;
+              d1 = d;
+            } else if (d < d2) {
+              d2 = d;
+            }
+          }
+        }
+      }
+      if (uIsSolid == 0) {
+        return (d2 - d1) < (uFillRatio * 0.55) ? 1.0 : 0.0;
+      } else {
+        return d1 < (uFillRatio * 0.85) ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 4) {
+      // 3D KOULE V PROSTORU
+      vec3 ip = floor(q);
+      vec3 fp = fract(q);
+      float hit = 0.0;
+      for (int dz = -1; dz <= 1; dz++) {
+        for (int dy = -1; dy <= 1; dy++) {
+          for (int dx = -1; dx <= 1; dx++) {
+            vec3 off = vec3(float(dx), float(dy), float(dz));
+            vec3 cell = ip + off;
+            vec3 rnd = hash33(cell);
+            vec3 center = off + vec3(0.25) + 0.5 * rnd;
+            float rad = uFillRatio * (0.22 + 0.36 * hash31(cell + vec3(19.1, 7.3, 43.7)));
+            float d = length(fp - center);
+            if (uIsSolid == 0) {
+              if (abs(d - rad) < 0.07) hit = 1.0;
+            } else {
+              if (d < rad) hit = 1.0;
+            }
+          }
+        }
+      }
+      return hit;
+    } else if (uFieldType == 5) {
+      // 3D SCHWARZ D (Diamond TPMS)
+      vec3 gq = q * 6.2831853;
+      vec3 s = sin(gq);
+      vec3 c = cos(gq);
+      float d = s.x * s.y * s.z + s.x * c.y * c.z + c.x * s.y * c.z + c.x * c.y * s.z;
+      if (uIsSolid == 0) {
+        return abs(d) < (uFillRatio * 1.15) ? 1.0 : 0.0;
+      } else {
+        return ((d + 1.42) / 2.84) > (1.0 - uFillRatio) ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 6) {
+      // 3D SCHWARZ P (Primitive TPMS)
+      vec3 gq = q * 6.2831853;
+      float pVal = cos(gq.x) + cos(gq.y) + cos(gq.z);
+      if (uIsSolid == 0) {
+        return abs(pVal) < (uFillRatio * 2.2) ? 1.0 : 0.0;
+      } else {
+        return ((pVal + 3.0) / 6.0) > (1.0 - uFillRatio) ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 7) {
+      // 3D LIDINOID (Dvojitý TPMS labyrint)
+      vec3 gq = q * 6.2831853;
+      vec3 s = sin(gq);
+      vec3 c = cos(gq);
+      vec3 s2 = sin(2.0 * gq);
+      vec3 c2 = cos(2.0 * gq);
+      float lVal = 0.5 * (s2.x * c.y * s.z + s2.y * c.z * s.x + s2.z * c.x * s.y)
+                 - 0.5 * (c2.x * c2.y + c2.y * c2.z + c2.z * c2.x) + 0.15;
+      if (uIsSolid == 0) {
+        return abs(lVal) < (uFillRatio * 1.25) ? 1.0 : 0.0;
+      } else {
+        return ((lVal + 1.5) / 3.0) > (1.0 - uFillRatio) ? 1.0 : 0.0;
+      }
+    } else if (uFieldType == 8) {
+      // 3D TERAZZO (Minerální mnohostěnné úlomky)
+      vec3 ip = floor(q);
+      vec3 fp = fract(q);
+      float hit = 0.0;
+      for (int dz = -1; dz <= 1; dz++) {
+        for (int dy = -1; dy <= 1; dy++) {
+          for (int dx = -1; dx <= 1; dx++) {
+            vec3 off = vec3(float(dx), float(dy), float(dz));
+            vec3 cell = ip + off;
+            vec3 rnd = hash33(cell);
+            vec3 center = off + vec3(0.18) + 0.64 * rnd;
+            vec3 v = fp - center;
+            vec3 n0 = normalize(hash33(cell + vec3(11.3, 5.7, 23.1)) * 2.0 - 1.0 + vec3(1e-4));
+            vec3 n1 = normalize(hash33(cell + vec3(37.1, 19.3, 7.9)) * 2.0 - 1.0 + vec3(1e-4));
+            vec3 n2 = normalize(hash33(cell + vec3(53.7, 41.9, 13.3)) * 2.0 - 1.0 + vec3(1e-4));
+            vec3 n3 = normalize(hash33(cell + vec3(71.9, 61.1, 29.7)) * 2.0 - 1.0 + vec3(1e-4));
+            float dPoly = max(
+              max(abs(dot(v, n0)) * 0.85, abs(dot(v, n1)) * 1.05),
+              max(abs(dot(v, n2)) * 1.30, abs(dot(v, n3)) * 1.55)
+            );
+            float rad = uFillRatio * (0.16 + 0.36 * hash31(cell + vec3(19.1, 7.3, 43.7)));
+            if (uIsSolid == 0) {
+              if (abs(dPoly - rad) < 0.055) hit = 1.0;
+            } else {
+              if (dPoly < rad) hit = 1.0;
+            }
+          }
+        }
+      }
+      return hit;
+    } else if (uFieldType == 9) {
+      // 3D PRASKLINY / LÁVA (Ridged Noise / Kintsugi)
+      float ridgeVal = ridgedFbm3D(q * 1.25);
+      if (uIsSolid == 0) {
+        return ridgeVal > (1.0 - uFillRatio * 0.58) ? 1.0 : 0.0;
+      } else {
+        return ridgeVal > (1.0 - uFillRatio * 0.88) ? 1.0 : 0.0;
+      }
+    } else {
+      // 3D GEOLOGICKÉ SEDIMENTY (Zvlněné vrstvy se zlomem)
+      float undulation = 0.50 * sin(q.x * 1.35 + 0.45 * q.y)
+                       + 0.35 * cos(q.y * 1.15 - 0.35 * q.x)
+                       + 0.55 * fbm3D(q * 0.70);
+      float faultCoord = q.x * 0.75 + q.y * 0.50 - q.z * 0.42 + 0.30 * noise3D(q * 0.55);
+      float faultStep = smoothstep(-0.08, 0.08, sin(faultCoord * 1.45));
+      float h = q.z * 1.55 + undulation + 0.68 * faultStep;
+      float strata = sin(h * 6.2831853) + 0.32 * sin(h * 12.56637 + 1.1);
+      if (uIsSolid == 0) {
+        return abs(strata) < (uFillRatio * 1.15) ? 1.0 : 0.0;
+      } else {
+        return strata > (1.0 - uFillRatio * 1.85) ? 1.0 : 0.0;
+      }
+    }
+  }
+`;
+
+// ============================================================================
+// IDENTICKÁ CPU FUNKCE PRO PROSTOROVÉ 3D POLE (PRO EXPORT .3MF)
+// ============================================================================
+function fractJS(x) {
+  return x - Math.floor(x);
+}
+
+function smoothstepJS(edge0, edge1, x) {
+  const t = Math.max(0.0, Math.min(1.0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3.0 - 2.0 * t);
+}
+
+function hash31JS(x, y, z) {
+  return fractJS(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123);
+}
+
+function hash33JS(x, y, z) {
+  return [
+    fractJS(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123),
+    fractJS(Math.sin(x * 269.5 + y * 183.3 + z * 246.1) * 43758.5453123),
+    fractJS(Math.sin(x * 113.5 + y * 271.9 + z * 124.6) * 43758.5453123)
+  ];
+}
+
+function normVec3JS(x, y, z) {
+  const len = Math.hypot(x, y, z) || 1.0;
+  return [x / len, y / len, z / len];
+}
+
+function noise3DJS(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3.0 - 2.0 * fx);
+  const uy = fy * fy * (3.0 - 2.0 * fy);
+  const uz = fz * fz * (3.0 - 2.0 * fz);
+
+  const n000 = hash31JS(ix, iy, iz);
+  const n100 = hash31JS(ix + 1, iy, iz);
+  const n010 = hash31JS(ix, iy + 1, iz);
+  const n110 = hash31JS(ix + 1, iy + 1, iz);
+  const n001 = hash31JS(ix, iy, iz + 1);
+  const n101 = hash31JS(ix + 1, iy, iz + 1);
+  const n011 = hash31JS(ix, iy + 1, iz + 1);
+  const n111 = hash31JS(ix + 1, iy + 1, iz + 1);
+
+  const nx00 = n000 + (n100 - n000) * ux;
+  const nx10 = n010 + (n110 - n010) * ux;
+  const nx01 = n001 + (n101 - n001) * ux;
+  const nx11 = n011 + (n111 - n011) * ux;
+
+  const nxy0 = nx00 + (nx10 - nx00) * uy;
+  const nxy1 = nx01 + (nx11 - nx01) * uy;
+
+  return nxy0 + (nxy1 - nxy0) * uz;
+}
+
+function fbm3DJS(x, y, z) {
+  let v = 0.0, a = 0.55;
+  let qx = x, qy = y, qz = z;
+  for (let i = 0; i < 3; i++) {
+    v += a * noise3DJS(qx, qy, qz);
+    qx = qx * 2.03 + 13.1;
+    qy = qy * 2.03 + 7.7;
+    qz = qz * 2.03 + 5.3;
+    a *= 0.48;
+  }
+  return v;
+}
+
+function ridgedFbm3DJS(x, y, z) {
+  let v = 0.0, a = 0.58;
+  let qx = x, qy = y, qz = z;
+  for (let i = 0; i < 3; i++) {
+    let n = 1.0 - Math.abs(2.0 * noise3DJS(qx, qy, qz) - 1.0);
+    n = n * n;
+    v += a * n;
+    qx = qx * 2.07 + 17.3;
+    qy = qy * 2.07 + 9.1;
+    qz = qz * 2.07 + 23.7;
+    a *= 0.46;
+  }
+  return v;
+}
+
+function createCPUEvaluator() {
+  const fieldType = FIELD_MAP[document.getElementById('fieldType').value];
+  const isSolid = document.getElementById('fieldStyle').value === 'solid' ? 1 : 0;
+  const zoneMode = ZONE_MAP[document.getElementById('surfaceZone').value];
+  const scaleMm = Math.max(1.0, parseFloat(document.getElementById('scaleMm').value));
+  const fillRatio = parseFloat(document.getElementById('fillRatio').value);
+  const offX = parseFloat(document.getElementById('offX').value);
+  const offY = parseFloat(document.getElementById('offY').value);
+  const offZ = parseFloat(document.getElementById('offZ').value);
+  const tiltRad = (parseFloat(document.getElementById('tiltDeg').value) * Math.PI) / 180;
+  const seedOffset = (randomSeed % 997) * 13.7;
+  const minZ = meshData.bounds.minZ;
+
+  const c = Math.cos(tiltRad);
+  const s = Math.sin(tiltRad);
+
+  return function evalPoint(wx, wy, wz, nx, ny, nz) {
+    if (zoneMode === 1) {
+      if (nz < -0.7 && wz <= minZ + 0.15) return 0;
+    } else if (zoneMode === 2) {
+      if (Math.abs(nz) >= 0.65) return 0;
+    } else if (zoneMode === 3) {
+      if (nz <= 0.65) return 0;
+    }
+
+    const px = wx - offX, py = wy - offY, pz = wz - offZ;
+    const p1x = px, p1y = py * c - pz * s, p1z = py * s + pz * c;
+    const p2x = p1x * c - p1y * s, p2y = p1x * s + p1y * c, p2z = p1z;
+
+    const qx = p2x / scaleMm + seedOffset;
+    const qy = p2y / scaleMm + seedOffset;
+    const qz = p2z / scaleMm + seedOffset;
+
+    if (fieldType === 0) {
+      // 3D Gyroid
+      const gx = qx * 6.2831853, gy = qy * 6.2831853, gz = qz * 6.2831853;
+      const g = Math.sin(gx) * Math.cos(gy) + Math.sin(gy) * Math.cos(gz) + Math.sin(gz) * Math.cos(gx);
+      if (isSolid === 0) return Math.abs(g) < (fillRatio * 1.45) ? 1 : 0;
+      return ((g + 1.5) / 3.0) > (1.0 - fillRatio) ? 1 : 0;
+    } else if (fieldType === 1) {
+      // 3D Letokruhy
+      const warp = fbm3DJS(qx * 0.75, qy * 0.75, qz * 0.75);
+      const r = Math.hypot(qx, qy) * 1.4 + warp * 2.6 + qz * 0.25;
+      if (isSolid === 0) {
+        const wave = Math.abs(2.0 * fractJS(r) - 1.0);
+        return wave < fillRatio ? 1 : 0;
+      }
+      return fractJS(r) < fillRatio ? 1 : 0;
+    } else if (fieldType === 2) {
+      // 3D Mramor & Topografie
+      const n = fbm3DJS(qx * 1.15, qy * 1.15, qz * 1.15);
+      if (isSolid === 0) {
+        const bands = Math.abs(Math.sin(n * 12.56637));
+        return bands < fillRatio ? 1 : 0;
+      }
+      return n > (1.0 - fillRatio * 0.85) ? 1 : 0;
+    } else if (fieldType === 3) {
+      // 3D Voronoi
+      const ix = Math.floor(qx), iy = Math.floor(qy), iz = Math.floor(qz);
+      const fx = qx - ix, fy = qy - iy, fz = qz - iz;
+      let d1 = 8.0, d2 = 8.0;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const rnd = hash33JS(ix + dx, iy + dy, iz + dz);
+            const vx = dx + rnd[0] - fx;
+            const vy = dy + rnd[1] - fy;
+            const vz = dz + rnd[2] - fz;
+            const d = Math.hypot(vx, vy, vz);
+            if (d < d1) { d2 = d1; d1 = d; }
+            else if (d < d2) { d2 = d; }
+          }
+        }
+      }
+      if (isSolid === 0) return (d2 - d1) < (fillRatio * 0.55) ? 1 : 0;
+      return d1 < (fillRatio * 0.85) ? 1 : 0;
+    } else if (fieldType === 4) {
+      // 3D Koule v prostoru
+      const ix = Math.floor(qx), iy = Math.floor(qy), iz = Math.floor(qz);
+      const fx = qx - ix, fy = qy - iy, fz = qz - iz;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const cxCell = ix + dx, cyCell = iy + dy, czCell = iz + dz;
+            const rnd = hash33JS(cxCell, cyCell, czCell);
+            const cx = dx + 0.25 + 0.5 * rnd[0];
+            const cy = dy + 0.25 + 0.5 * rnd[1];
+            const cz = dz + 0.25 + 0.5 * rnd[2];
+            const rad = fillRatio * (0.22 + 0.36 * hash31JS(cxCell + 19.1, cyCell + 7.3, czCell + 43.7));
+            const d = Math.hypot(fx - cx, fy - cy, fz - cz);
+            if (isSolid === 0) {
+              if (Math.abs(d - rad) < 0.07) return 1;
+            } else {
+              if (d < rad) return 1;
+            }
+          }
+        }
+      }
+      return 0;
+    } else if (fieldType === 5) {
+      // 3D Schwarz D (Diamond)
+      const gx = qx * 6.2831853, gy = qy * 6.2831853, gz = qz * 6.2831853;
+      const sx = Math.sin(gx), sy = Math.sin(gy), sz = Math.sin(gz);
+      const cx = Math.cos(gx), cy = Math.cos(gy), cz = Math.cos(gz);
+      const d = sx * sy * sz + sx * cy * cz + cx * sy * cz + cx * cy * sz;
+      if (isSolid === 0) return Math.abs(d) < (fillRatio * 1.15) ? 1 : 0;
+      return ((d + 1.42) / 2.84) > (1.0 - fillRatio) ? 1 : 0;
+    } else if (fieldType === 6) {
+      // 3D Schwarz P (Primitive)
+      const gx = qx * 6.2831853, gy = qy * 6.2831853, gz = qz * 6.2831853;
+      const pVal = Math.cos(gx) + Math.cos(gy) + Math.cos(gz);
+      if (isSolid === 0) return Math.abs(pVal) < (fillRatio * 2.2) ? 1 : 0;
+      return ((pVal + 3.0) / 6.0) > (1.0 - fillRatio) ? 1 : 0;
+    } else if (fieldType === 7) {
+      // 3D Lidinoid
+      const gx = qx * 6.2831853, gy = qy * 6.2831853, gz = qz * 6.2831853;
+      const sx = Math.sin(gx), sy = Math.sin(gy), sz = Math.sin(gz);
+      const cx = Math.cos(gx), cy = Math.cos(gy), cz = Math.cos(gz);
+      const s2x = Math.sin(2.0 * gx), s2y = Math.sin(2.0 * gy), s2z = Math.sin(2.0 * gz);
+      const c2x = Math.cos(2.0 * gx), c2y = Math.cos(2.0 * gy), c2z = Math.cos(2.0 * gz);
+      const lVal = 0.5 * (s2x * cy * sz + s2y * cz * sx + s2z * cx * sy)
+                 - 0.5 * (c2x * c2y + c2y * c2z + c2z * c2x) + 0.15;
+      if (isSolid === 0) return Math.abs(lVal) < (fillRatio * 1.25) ? 1 : 0;
+      return ((lVal + 1.5) / 3.0) > (1.0 - fillRatio) ? 1 : 0;
+    } else if (fieldType === 8) {
+      // 3D Terazzo (Minerální úlomky)
+      const ix = Math.floor(qx), iy = Math.floor(qy), iz = Math.floor(qz);
+      const fx = qx - ix, fy = qy - iy, fz = qz - iz;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const cxCell = ix + dx, cyCell = iy + dy, czCell = iz + dz;
+            const rnd = hash33JS(cxCell, cyCell, czCell);
+            const cx = dx + 0.18 + 0.64 * rnd[0];
+            const cy = dy + 0.18 + 0.64 * rnd[1];
+            const cz = dz + 0.18 + 0.64 * rnd[2];
+            const vx = fx - cx, vy = fy - cy, vz = fz - cz;
+
+            const r0 = hash33JS(cxCell + 11.3, cyCell + 5.7, czCell + 23.1);
+            const r1 = hash33JS(cxCell + 37.1, cyCell + 19.3, czCell + 7.9);
+            const r2 = hash33JS(cxCell + 53.7, cyCell + 41.9, czCell + 13.3);
+            const r3 = hash33JS(cxCell + 71.9, cyCell + 61.1, czCell + 29.7);
+
+            const n0 = normVec3JS(r0[0] * 2.0 - 1.0 + 1e-4, r0[1] * 2.0 - 1.0 + 1e-4, r0[2] * 2.0 - 1.0 + 1e-4);
+            const n1 = normVec3JS(r1[0] * 2.0 - 1.0 + 1e-4, r1[1] * 2.0 - 1.0 + 1e-4, r1[2] * 2.0 - 1.0 + 1e-4);
+            const n2 = normVec3JS(r2[0] * 2.0 - 1.0 + 1e-4, r2[1] * 2.0 - 1.0 + 1e-4, r2[2] * 2.0 - 1.0 + 1e-4);
+            const n3 = normVec3JS(r3[0] * 2.0 - 1.0 + 1e-4, r3[1] * 2.0 - 1.0 + 1e-4, r3[2] * 2.0 - 1.0 + 1e-4);
+
+            const d0 = Math.abs(vx * n0[0] + vy * n0[1] + vz * n0[2]) * 0.85;
+            const d1 = Math.abs(vx * n1[0] + vy * n1[1] + vz * n1[2]) * 1.05;
+            const d2 = Math.abs(vx * n2[0] + vy * n2[1] + vz * n2[2]) * 1.30;
+            const d3 = Math.abs(vx * n3[0] + vy * n3[1] + vz * n3[2]) * 1.55;
+            const dPoly = Math.max(Math.max(d0, d1), Math.max(d2, d3));
+
+            const rad = fillRatio * (0.16 + 0.36 * hash31JS(cxCell + 19.1, cyCell + 7.3, czCell + 43.7));
+            if (isSolid === 0) {
+              if (Math.abs(dPoly - rad) < 0.055) return 1;
+            } else {
+              if (dPoly < rad) return 1;
+            }
+          }
+        }
+      }
+      return 0;
+    } else if (fieldType === 9) {
+      // 3D Praskliny / Láva (Ridged Noise)
+      const ridgeVal = ridgedFbm3DJS(qx * 1.25, qy * 1.25, qz * 1.25);
+      if (isSolid === 0) return ridgeVal > (1.0 - fillRatio * 0.58) ? 1 : 0;
+      return ridgeVal > (1.0 - fillRatio * 0.88) ? 1 : 0;
+    } else {
+      // 3D Geologické sedimenty (Zvlněné vrstvy se zlomem)
+      const undulation = 0.50 * Math.sin(qx * 1.35 + 0.45 * qy)
+                       + 0.35 * Math.cos(qy * 1.15 - 0.35 * qx)
+                       + 0.55 * fbm3DJS(qx * 0.70, qy * 0.70, qz * 0.70);
+      const faultCoord = qx * 0.75 + qy * 0.50 - qz * 0.42 + 0.30 * noise3DJS(qx * 0.55, qy * 0.55, qz * 0.55);
+      const faultStep = smoothstepJS(-0.08, 0.08, Math.sin(faultCoord * 1.45));
+      const h = qz * 1.55 + undulation + 0.68 * faultStep;
+      const strata = Math.sin(h * 6.2831853) + 0.32 * Math.sin(h * 12.56637 + 1.1);
+      if (isSolid === 0) return Math.abs(strata) < (fillRatio * 1.15) ? 1 : 0;
+      return strata > (1.0 - fillRatio * 1.85) ? 1 : 0;
+    }
+  };
+}
+
+// ============================================================================
+// PARSOVÁNÍ STL A UKÁZKOVÉ 3D MODELY
+// ============================================================================
+function parseSTLBuffer(arrayBuffer, fileName) {
+  const view = new DataView(arrayBuffer);
+  let isBinary = false;
+  if (arrayBuffer.byteLength >= 84) {
+    const triCount = view.getUint32(80, true);
+    if (84 + triCount * 50 === arrayBuffer.byteLength) isBinary = true;
+  }
+
+  const rawTris = [];
+  if (isBinary) {
+    const triCount = view.getUint32(80, true);
+    let offset = 84;
+    for (let i = 0; i < triCount; i++) {
+      offset += 12;
+      const p0 = { x: view.getFloat32(offset, true), y: view.getFloat32(offset + 4, true), z: view.getFloat32(offset + 8, true) };
+      const p1 = { x: view.getFloat32(offset + 12, true), y: view.getFloat32(offset + 16, true), z: view.getFloat32(offset + 20, true) };
+      const p2 = { x: view.getFloat32(offset + 24, true), y: view.getFloat32(offset + 28, true), z: view.getFloat32(offset + 32, true) };
+      rawTris.push([p0, p1, p2]);
+      offset += 38;
+    }
+  } else {
+    const text = new TextDecoder().decode(arrayBuffer);
+    const vertexRegex = /vertex\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)/g;
+    let match, current = [];
+    while ((match = vertexRegex.exec(text)) !== null) {
+      current.push({ x: parseFloat(match[1]), y: parseFloat(match[2]), z: parseFloat(match[3]) });
+      if (current.length === 3) { rawTris.push(current); current = []; }
+    }
+  }
+
+  buildIndexedMesh(rawTris, fileName.replace(/\.stl$/i, ''));
+}
+
+function buildIndexedMesh(rawTris, modelName) {
+  if (!rawTris || rawTris.length === 0) {
+    alert('STL soubor neobsahuje žádné platné trojúhelníky.');
+    return;
+  }
+
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+
+  for (const tri of rawTris) {
+    for (const p of tri) {
+      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+      if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
+    }
+  }
+
+  const cx = (minX + maxX) * 0.5;
+  const cy = (minY + maxY) * 0.5;
+  const z0 = minZ;
+
+  const vertMap = new Map();
+  const vertices = [];
+  const triangles = [];
+
+  function getOrAddVertex(p) {
+    const x = p.x - cx, y = p.y - cy, z = p.z - z0;
+    const key = `${Math.round(x * 10000)}_${Math.round(y * 10000)}_${Math.round(z * 10000)}`;
+    let idx = vertMap.get(key);
+    if (idx === undefined) {
+      idx = vertices.length;
+      vertices.push({ x, y, z });
+      vertMap.set(key, idx);
+    }
+    return idx;
+  }
+
+  for (const tri of rawTris) {
+    const v0 = getOrAddVertex(tri[0]);
+    const v1 = getOrAddVertex(tri[1]);
+    const v2 = getOrAddVertex(tri[2]);
+    if (v0 === v1 || v1 === v2 || v0 === v2) continue;
+
+    const p0 = vertices[v0], p1 = vertices[v1], p2 = vertices[v2];
+    const ux = p1.x - p0.x, uy = p1.y - p0.y, uz = p1.z - p0.z;
+    const vx = p2.x - p0.x, vy = p2.y - p0.y, vz = p2.z - p0.z;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len < 1e-9) continue;
+    nx /= len; ny /= len; nz /= len;
+
+    triangles.push({ v0, v1, v2, nx, ny, nz });
+  }
+
+  const sizeX = maxX - minX, sizeY = maxY - minY, sizeZ = maxZ - minZ;
+  meshData = {
+    name: modelName,
+    vertices,
+    triangles,
+    bounds: {
+      minX: -sizeX * 0.5, maxX: sizeX * 0.5,
+      minY: -sizeY * 0.5, maxY: sizeY * 0.5,
+      minZ: 0, maxZ: sizeZ,
+      sizeX, sizeY, sizeZ
+    }
+  };
+
+  document.getElementById('stlNameTag').textContent = modelName;
+  document.getElementById('stlDimBadge').textContent = `STL: ${sizeX.toFixed(1)} × ${sizeY.toFixed(1)} × ${sizeZ.toFixed(1)} mm`;
+  document.getElementById('triCountBadge').textContent = `Trojúhelníky: ${triangles.length}`;
+
+  const sliceSlider = document.getElementById('sliceZ');
+  sliceSlider.min = 0;
+  sliceSlider.max = Math.max(1, sizeZ).toFixed(1);
+  sliceSlider.value = (sizeZ * 0.5).toFixed(1);
+
+  rebuildThreeSceneObjects();
+  resetCamera();
+  updateShaderUniforms();
+  updateSlicePlanePos();
+}
+
+window.loadBuiltInDemo = function(type) {
+  const tris = [];
+  const addQuad = (a, b, c, d) => { tris.push([a, b, c]); tris.push([a, c, d]); };
+
+  if (type === 'box') {
+    const hx = 42.5, hy = 22.5, h = 5;
+    const p000 = { x: -hx, y: -hy, z: 0 }, p100 = { x: hx, y: -hy, z: 0 }, p110 = { x: hx, y: hy, z: 0 }, p010 = { x: -hx, y: hy, z: 0 };
+    const p001 = { x: -hx, y: -hy, z: h }, p101 = { x: hx, y: -hy, z: h }, p111 = { x: hx, y: hy, z: h }, p011 = { x: -hx, y: hy, z: h };
+    addQuad(p000, p010, p110, p100);
+    addQuad(p001, p101, p111, p011);
+    addQuad(p000, p100, p101, p001);
+    addQuad(p100, p110, p111, p101);
+    addQuad(p110, p010, p011, p111);
+    addQuad(p010, p000, p001, p011);
+    buildIndexedMesh(tris, 'stitek_85x45x5mm');
+  } else if (type === 'vase') {
+    const segs = 64, stacks = 44, h = 85;
+    const cBot = { x: 0, y: 0, z: 0 }, cTop = { x: 0, y: 0, z: h };
+    const ringPts = [];
+    for (let s = 0; s <= stacks; s++) {
+      const t = s / stacks;
+      const z = t * h;
+      const baseR = 24 + 9 * Math.sin(t * Math.PI * 1.15);
+      const twist = t * 1.8;
+      const ring = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const lobe = 1.0 + 0.14 * Math.cos(5 * a + twist);
+        const r = baseR * lobe;
+        ring.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, z });
+      }
+      ringPts.push(ring);
+    }
+    for (let i = 0; i < segs; i++) {
+      const next = (i + 1) % segs;
+      tris.push([cBot, ringPts[0][next], ringPts[0][i]]);
+      tris.push([cTop, ringPts[stacks][i], ringPts[stacks][next]]);
+    }
+    for (let s = 0; s < stacks; s++) {
+      for (let i = 0; i < segs; i++) {
+        const next = (i + 1) % segs;
+        addQuad(ringPts[s][i], ringPts[s][next], ringPts[s + 1][next], ringPts[s + 1][i]);
+      }
+    }
+    buildIndexedMesh(tris, 'kroucena_vaza_85mm');
+  } else {
+    const segs = 56, rings = 32;
+    const grid = [];
+    for (let r = 0; r <= rings; r++) {
+      const phi = (r / rings) * Math.PI;
+      const row = [];
+      for (let s = 0; s <= segs; s++) {
+        const theta = (s / segs) * Math.PI * 2;
+        const sx = Math.sin(phi) * Math.cos(theta);
+        const sy = Math.sin(phi) * Math.sin(theta);
+        const sz = Math.cos(phi);
+        const deform = 1.0 + 0.15 * Math.sin(sx * 2.4) * Math.cos(sy * 2.1) + 0.08 * Math.cos(sz * 3.0);
+        row.push({
+          x: sx * 38 * deform,
+          y: sy * 28 * deform,
+          z: (sz + 1.0) * 14 * deform
+        });
+      }
+      grid.push(row);
+    }
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < segs; s++) {
+        addQuad(grid[r][s], grid[r + 1][s], grid[r + 1][s + 1], grid[r][s + 1]);
+      }
+    }
+    buildIndexedMesh(tris, 'organicky_kamen');
+  }
+};
+
+// ============================================================================
+// 3D THREE.JS SCÉNA & REAL-TIME GLSL OBJEMOVÝ SHADER
+// ============================================================================
+function createVolumetricUniforms() {
+  return {
+    uFieldType: { value: FIELD_MAP[document.getElementById('fieldType').value] },
+    uIsSolid: { value: document.getElementById('fieldStyle').value === 'solid' ? 1 : 0 },
+    uZoneMode: { value: ZONE_MAP[document.getElementById('surfaceZone').value] },
+    uScaleMm: { value: parseFloat(document.getElementById('scaleMm').value) },
+    uFillRatio: { value: parseFloat(document.getElementById('fillRatio').value) },
+    uOffset: { value: new THREE.Vector3(0, 0, 0) },
+    uTiltRad: { value: (parseFloat(document.getElementById('tiltDeg').value) * Math.PI) / 180 },
+    uSeedOffset: { value: (randomSeed % 997) * 13.7 },
+    uMinZ: { value: meshData.bounds.minZ },
+    uColorBase: { value: new THREE.Color(document.getElementById('colorBase').value) },
+    uColorPattern: { value: new THREE.Color(document.getElementById('colorPattern').value) }
+  };
+}
+
+function initThreeScene() {
+  const container = document.getElementById('threeContainer');
+  if (typeof THREE === 'undefined') return;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 3000);
+  camera.up.set(0, 0, 1);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  container.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+
+  const dir1 = new THREE.DirectionalLight(0xffffff, 0.85);
+  dir1.position.set(120, -140, 220);
+  scene.add(dir1);
+
+  const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.35);
+  dir2.position.set(-140, 120, 90);
+  scene.add(dir2);
+
+  const grid = new THREE.GridHelper(220, 22, 0x334155, 0x1e293b);
+  grid.rotation.x = Math.PI / 2;
+  scene.add(grid);
+
+  setupOrbitControls(renderer.domElement);
+  window.addEventListener('resize', onWindowResize);
+  animateThree();
+}
+
+function rebuildThreeSceneObjects() {
+  if (!scene || typeof THREE === 'undefined') return;
+  if (threeMesh) { scene.remove(threeMesh); threeMesh.geometry.dispose(); }
+  if (threeWireframe) { scene.remove(threeWireframe); threeWireframe.geometry.dispose(); }
+  if (slicePlaneMesh) { scene.remove(slicePlaneMesh); slicePlaneMesh.geometry.dispose(); }
+  if (boundingBoxHelper) { scene.remove(boundingBoxHelper); boundingBoxHelper.geometry.dispose(); }
+
+  const { vertices, triangles, bounds } = meshData;
+  const triCount = triangles.length;
+  const positions = new Float32Array(triCount * 9);
+  const normals = new Float32Array(triCount * 9);
+
+  for (let i = 0; i < triCount; i++) {
+    const t = triangles[i];
+    const p0 = vertices[t.v0], p1 = vertices[t.v1], p2 = vertices[t.v2];
+
+    positions[i * 9] = p0.x; positions[i * 9 + 1] = p0.y; positions[i * 9 + 2] = p0.z;
+    positions[i * 9 + 3] = p1.x; positions[i * 9 + 4] = p1.y; positions[i * 9 + 5] = p1.z;
+    positions[i * 9 + 6] = p2.x; positions[i * 9 + 7] = p2.y; positions[i * 9 + 8] = p2.z;
+
+    for (let k = 0; k < 3; k++) {
+      normals[i * 9 + k * 3] = t.nx;
+      normals[i * 9 + k * 3 + 1] = t.ny;
+      normals[i * 9 + k * 3 + 2] = t.nz;
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geom.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+
+  customShaderUniforms = createVolumetricUniforms();
+
+  const mat = new THREE.MeshStandardMaterial({
+    roughness: 0.44,
+    metalness: 0.08,
+    side: THREE.DoubleSide
+  });
+
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, customShaderUniforms);
+    shader.vertexShader = `
+      varying vec3 vLocalPos;
+      varying vec3 vFlatNormal;
+    ` + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      vLocalPos = position;
+      vFlatNormal = normal;
+      `
+    );
+
+    shader.fragmentShader = `
+      varying vec3 vLocalPos;
+      varying vec3 vFlatNormal;
+      uniform vec3 uColorBase;
+      uniform vec3 uColorPattern;
+      ${GLSL_VOLUMETRIC_FUNCTIONS}
+    ` + shader.fragmentShader.replace(
+      'vec4 diffuseColor = vec4( diffuse, opacity );',
+      `
+      float patMask = eval3DPattern(vLocalPos, normalize(vFlatNormal), true);
+      vec3 chosenCol = mix(uColorBase, uColorPattern, patMask);
+      vec4 diffuseColor = vec4( chosenCol, opacity );
+      `
+    );
+  };
+
+  threeMesh = new THREE.Mesh(geom, mat);
+  scene.add(threeMesh);
+
+  const wireGeom = new THREE.WireframeGeometry(geom);
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22 });
+  threeWireframe = new THREE.LineSegments(wireGeom, wireMat);
+  threeWireframe.visible = isWireframe;
+  scene.add(threeWireframe);
+
+  const boxGeom = new THREE.BoxGeometry(bounds.sizeX + 12, bounds.sizeY + 12, bounds.sizeZ + 4);
+  const boxEdges = new THREE.EdgesGeometry(boxGeom);
+  boundingBoxHelper = new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22 }));
+  boundingBoxHelper.position.set(0, 0, bounds.sizeZ * 0.5);
+  boundingBoxHelper.visible = document.getElementById('showSlicePlane').checked;
+  scene.add(boundingBoxHelper);
+
+  const planeGeom = new THREE.PlaneGeometry(bounds.sizeX + 16, bounds.sizeY + 16);
+  sliceShaderUniforms = createVolumetricUniforms();
+  const sliceMat = new THREE.ShaderMaterial({
+    uniforms: sliceShaderUniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vWorldPos;
+      uniform vec3 uColorBase;
+      uniform vec3 uColorPattern;
+      ${GLSL_VOLUMETRIC_FUNCTIONS}
+      void main() {
+        float m = eval3DPattern(vWorldPos, vec3(0.0, 0.0, 1.0), false);
+        vec3 col = mix(vec3(0.08, 0.14, 0.25), uColorPattern, m);
+        float alpha = mix(0.07, 0.42, m);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+
+  slicePlaneMesh = new THREE.Mesh(planeGeom, sliceMat);
+  slicePlaneMesh.visible = document.getElementById('showSlicePlane').checked;
+  scene.add(slicePlaneMesh);
+}
+
+window.updateShaderUniforms = function() {
+  updateLabels();
+  const fieldKey = document.getElementById('fieldType').value;
+  const descEl = document.getElementById('patternDesc');
+  if (descEl && FIELD_DESCRIPTIONS[fieldKey]) {
+    descEl.textContent = FIELD_DESCRIPTIONS[fieldKey];
+  }
+
+  const fieldType = FIELD_MAP[fieldKey];
+  const isSolid = document.getElementById('fieldStyle').value === 'solid' ? 1 : 0;
+  const zoneMode = ZONE_MAP[document.getElementById('surfaceZone').value];
+  const scaleMm = parseFloat(document.getElementById('scaleMm').value);
+  const fillRatio = parseFloat(document.getElementById('fillRatio').value);
+  const offX = parseFloat(document.getElementById('offX').value);
+  const offY = parseFloat(document.getElementById('offY').value);
+  const offZ = parseFloat(document.getElementById('offZ').value);
+  const tiltRad = (parseFloat(document.getElementById('tiltDeg').value) * Math.PI) / 180;
+  const seedOffset = (randomSeed % 997) * 13.7;
+  const baseHex = document.getElementById('colorBase').value;
+  const patHex = document.getElementById('colorPattern').value;
+
+  for (const u of [customShaderUniforms, sliceShaderUniforms]) {
+    if (!u) continue;
+    u.uFieldType.value = fieldType;
+    u.uIsSolid.value = isSolid;
+    u.uZoneMode.value = zoneMode;
+    u.uScaleMm.value = scaleMm;
+    u.uFillRatio.value = fillRatio;
+    u.uOffset.value.set(offX, offY, offZ);
+    u.uTiltRad.value = tiltRad;
+    u.uSeedOffset.value = seedOffset;
+    u.uMinZ.value = meshData.bounds.minZ;
+    u.uColorBase.value.set(baseHex);
+    u.uColorPattern.value.set(patHex);
+  }
+};
+
+window.toggleSlicePlane = function() {
+  const show = document.getElementById('showSlicePlane').checked;
+  document.getElementById('sliceSliderRow').style.opacity = show ? '1' : '0.4';
+  if (slicePlaneMesh) slicePlaneMesh.visible = show;
+  if (boundingBoxHelper) boundingBoxHelper.visible = show;
+};
+
+window.updateSlicePlanePos = function() {
+  const z = parseFloat(document.getElementById('sliceZ').value);
+  document.getElementById('valSliceZ').textContent = z.toFixed(1) + ' mm';
+  if (slicePlaneMesh) slicePlaneMesh.position.set(0, 0, z);
+};
+
+function updateCameraPosition() {
+  if (!camera) return;
+  const sinPhi = Math.sin(orbitState.phi);
+  camera.position.set(
+    orbitState.targetX + orbitState.radius * sinPhi * Math.cos(orbitState.theta),
+    orbitState.targetY + orbitState.radius * sinPhi * Math.sin(orbitState.theta),
+    orbitState.targetZ + orbitState.radius * Math.cos(orbitState.phi)
+  );
+  camera.lookAt(orbitState.targetX, orbitState.targetY, orbitState.targetZ);
+}
+
+window.resetCamera = function() {
+  const maxDim = Math.max(meshData.bounds.sizeX, meshData.bounds.sizeY, meshData.bounds.sizeZ, 20);
+  orbitState.theta = -0.85;
+  orbitState.phi = 0.80;
+  orbitState.radius = maxDim * 1.65;
+  orbitState.targetX = 0;
+  orbitState.targetY = 0;
+  orbitState.targetZ = meshData.bounds.sizeZ * 0.45;
+  updateCameraPosition();
+};
+
+function setupOrbitControls(dom) {
+  dom.addEventListener('contextmenu', e => e.preventDefault());
+  dom.addEventListener('pointerdown', e => {
+    pointerState = { isDown: true, button: e.button, lastX: e.clientX, lastY: e.clientY };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!pointerState.isDown) return;
+    const dx = e.clientX - pointerState.lastX;
+    const dy = e.clientY - pointerState.lastY;
+    pointerState.lastX = e.clientX;
+    pointerState.lastY = e.clientY;
+
+    if (pointerState.button === 0) {
+      orbitState.theta -= dx * 0.008;
+      orbitState.phi = Math.max(0.08, Math.min(Math.PI - 0.08, orbitState.phi - dy * 0.008));
+    } else {
+      const panSpeed = orbitState.radius * 0.0014;
+      orbitState.targetX -= (-Math.sin(orbitState.theta) * dx + Math.cos(orbitState.theta) * dy) * panSpeed;
+      orbitState.targetY -= (Math.cos(orbitState.theta) * dx + Math.sin(orbitState.theta) * dy) * panSpeed;
+    }
+    updateCameraPosition();
+  });
+  window.addEventListener('pointerup', () => { pointerState.isDown = false; });
+  dom.addEventListener('wheel', e => {
+    e.preventDefault();
+    orbitState.radius = Math.max(8, Math.min(1500, orbitState.radius * (e.deltaY > 0 ? 1.1 : 0.9)));
+    updateCameraPosition();
+  }, { passive: false });
+}
+
+function onWindowResize() {
+  const container = document.getElementById('threeContainer');
+  if (!renderer || !camera || !container || container.clientWidth === 0) return;
+  camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+function animateThree() {
+  requestAnimationFrame(animateThree);
+  if (renderer && scene && camera) renderer.render(scene, camera);
+}
+
+// ============================================================================
+// ADAPTIVNÍ 3D DĚLENÍ SÍTĚ PODLE PROSTOROVÝCH PRŮNIKŮ & EXPORT .3MF
+// ============================================================================
+function triangleCrosses3DField(evalFn, p0, p1, p2, nx, ny, nz, coarseLimitMm, maxEdge) {
+  if (maxEdge > coarseLimitMm) return true;
+
+  const s0 = evalFn(p0.x, p0.y, p0.z, nx, ny, nz);
+  if (evalFn(p1.x, p1.y, p1.z, nx, ny, nz) !== s0) return true;
+  if (evalFn(p2.x, p2.y, p2.z, nx, ny, nz) !== s0) return true;
+  if (evalFn((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, (p0.z + p1.z) * 0.5, nx, ny, nz) !== s0) return true;
+  if (evalFn((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, (p1.z + p2.z) * 0.5, nx, ny, nz) !== s0) return true;
+  if (evalFn((p2.x + p0.x) * 0.5, (p2.y + p0.y) * 0.5, (p2.z + p0.z) * 0.5, nx, ny, nz) !== s0) return true;
+  if (evalFn((p0.x + p1.x + p2.x) / 3, (p0.y + p1.y + p2.y) / 3, (p0.z + p1.z + p2.z) / 3, nx, ny, nz) !== s0) return true;
+  return false;
+}
+
+function buildRefined3DPatternMesh(detailLimitMm) {
+  const evalFn = createCPUEvaluator();
+  const scaleMm = Math.max(1.0, parseFloat(document.getElementById('scaleMm').value));
+  const coarseLimitMm = Math.min(scaleMm * 0.35, 5.5);
+
+  const verts = meshData.vertices.map(v => ({ x: v.x, y: v.y, z: v.z }));
+  let tris = meshData.triangles.map(t => ({
+    v0: t.v0, v1: t.v1, v2: t.v2,
+    nx: t.nx, ny: t.ny, nz: t.nz
+  }));
+
+  const MAX_TRIS = 280000;
+  const MAX_PASSES = 8;
+
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    if (tris.length >= MAX_TRIS) break;
+    const splitEdgeMap = new Map();
+    let anySplit = false;
+
+    for (let i = 0; i < tris.length; i++) {
+      const t = tris[i];
+      const p0 = verts[t.v0], p1 = verts[t.v1], p2 = verts[t.v2];
+      const d01 = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+      const d12 = Math.hypot(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
+      const d20 = Math.hypot(p0.x - p2.x, p0.y - p2.y, p0.z - p2.z);
+      const maxEdge = Math.max(d01, d12, d20);
+
+      if (maxEdge <= detailLimitMm) continue;
+      if (!triangleCrosses3DField(evalFn, p0, p1, p2, t.nx, t.ny, t.nz, coarseLimitMm, maxEdge)) continue;
+
+      anySplit = true;
+      for (const [a, b, len] of [[t.v0, t.v1, d01], [t.v1, t.v2, d12], [t.v2, t.v0, d20]]) {
+        if (len > detailLimitMm) {
+          const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+          if (!splitEdgeMap.has(key)) {
+            const pa = verts[a], pb = verts[b];
+            const midIdx = verts.length;
+            verts.push({ x: (pa.x + pb.x) * 0.5, y: (pa.y + pb.y) * 0.5, z: (pa.z + pb.z) * 0.5 });
+            splitEdgeMap.set(key, midIdx);
+          }
+        }
+      }
+    }
+
+    if (!anySplit) break;
+
+    const nextTris = [];
+    for (let i = 0; i < tris.length; i++) {
+      const t = tris[i];
+      const k01 = t.v0 < t.v1 ? `${t.v0}_${t.v1}` : `${t.v1}_${t.v0}`;
+      const k12 = t.v1 < t.v2 ? `${t.v1}_${t.v2}` : `${t.v2}_${t.v1}`;
+      const k20 = t.v2 < t.v0 ? `${t.v2}_${t.v0}` : `${t.v0}_${t.v2}`;
+
+      const m01 = splitEdgeMap.get(k01);
+      const m12 = splitEdgeMap.get(k12);
+      const m20 = splitEdgeMap.get(k20);
+
+      const count = (m01 !== undefined ? 1 : 0) + (m12 !== undefined ? 1 : 0) + (m20 !== undefined ? 1 : 0);
+      if (count === 0) {
+        nextTris.push(t);
+        continue;
+      }
+
+      if (count === 3) {
+        nextTris.push({ v0: t.v0, v1: m01, v2: m20, nx: t.nx, ny: t.ny, nz: t.nz });
+        nextTris.push({ v0: m01, v1: t.v1, v2: m12, nx: t.nx, ny: t.ny, nz: t.nz });
+        nextTris.push({ v0: m20, v1: m12, v2: t.v2, nx: t.nx, ny: t.ny, nz: t.nz });
+        nextTris.push({ v0: m01, v1: m12, v2: m20, nx: t.nx, ny: t.ny, nz: t.nz });
+      } else if (count === 2) {
+        if (m01 === undefined) {
+          nextTris.push({ v0: t.v2, v1: m20, v2: m12, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: t.v0, v1: t.v1, v2: m12, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: t.v0, v1: m12, v2: m20, nx: t.nx, ny: t.ny, nz: t.nz });
+        } else if (m12 === undefined) {
+          nextTris.push({ v0: t.v0, v1: m01, v2: m20, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: m01, v1: t.v1, v2: t.v2, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: m01, v1: t.v2, v2: m20, nx: t.nx, ny: t.ny, nz: t.nz });
+        } else {
+          nextTris.push({ v0: t.v1, v1: m12, v2: m01, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: t.v2, v1: t.v0, v2: m01, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: t.v2, v1: m01, v2: m12, nx: t.nx, ny: t.ny, nz: t.nz });
+        }
+      } else {
+        if (m01 !== undefined) {
+          nextTris.push({ v0: t.v0, v1: m01, v2: t.v2, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: m01, v1: t.v1, v2: t.v2, nx: t.nx, ny: t.ny, nz: t.nz });
+        } else if (m12 !== undefined) {
+          nextTris.push({ v0: t.v1, v1: m12, v2: t.v0, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: m12, v1: t.v2, v2: t.v0, nx: t.nx, ny: t.ny, nz: t.nz });
+        } else {
+          nextTris.push({ v0: t.v2, v1: m20, v2: t.v1, nx: t.nx, ny: t.ny, nz: t.nz });
+          nextTris.push({ v0: m20, v1: t.v0, v2: t.v1, nx: t.nx, ny: t.ny, nz: t.nz });
+        }
+      }
+    }
+    tris = nextTris;
+  }
+
+  const triMat = new Uint8Array(tris.length);
+  for (let i = 0; i < tris.length; i++) {
+    const t = tris[i];
+    const p0 = verts[t.v0], p1 = verts[t.v1], p2 = verts[t.v2];
+    const cx = (p0.x + p1.x + p2.x) / 3;
+    const cy = (p0.y + p1.y + p2.y) / 3;
+    const cz = (p0.z + p1.z + p2.z) / 3;
+    triMat[i] = evalFn(cx, cy, cz, t.nx, t.ny, t.nz);
+  }
+
+  return { verts, tris, triMat };
+}
+
+// ============================================================================
+// ZIP & 3MF EXPORT PRO BAMBU STUDIO
+// ============================================================================
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) crc = CRC_TABLE[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+async function compressDeflateRaw(dataUint8) {
+  if (typeof CompressionStream === 'undefined') return { data: dataUint8, method: 0 };
+  try {
+    const cs = new CompressionStream('deflate-raw');
+    const writer = cs.writable.getWriter();
+    writer.write(dataUint8);
+    writer.close();
+    const reader = cs.readable.getReader();
+    const chunks = [];
+    let totalLen = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      totalLen += value.byteLength;
+    }
+    const out = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) { out.set(c, offset); offset += c.byteLength; }
+    return { data: out, method: 8 };
+  } catch (e) {
+    return { data: dataUint8, method: 0 };
+  }
+}
+
+async function createZipBlob(files) {
+  const encoder = new TextEncoder();
+  const localRecords = [];
+  const centralRecords = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const rawBytes = typeof file.content === 'string' ? encoder.encode(file.content) : file.content;
+    const checksum = crc32(rawBytes);
+    const { data: compBytes, method } = await compressDeflateRaw(rawBytes);
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, method, true);
+    lv.setUint32(14, checksum, true);
+    lv.setUint32(18, compBytes.length, true);
+    lv.setUint32(22, rawBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    localHeader.set(nameBytes, 30);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, method, true);
+    cv.setUint32(16, checksum, true);
+    cv.setUint32(20, compBytes.length, true);
+    cv.setUint32(24, rawBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    localRecords.push(localHeader, compBytes);
+    centralRecords.push(centralHeader);
+    offset += localHeader.length + compBytes.length;
+  }
+
+  let centralSize = 0;
+  for (const c of centralRecords) centralSize += c.length;
+
+  const endRecord = new Uint8Array(22);
+  const ev = new DataView(endRecord.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...localRecords, ...centralRecords, endRecord], { type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml' });
+}
+
+function build3MFXml({ verts, tris, triMat }, exportMode, baseHex, patHex, reliefMm) {
+  const bColor = baseHex.toUpperCase();
+  const pColor = patHex.toUpperCase();
+
+  const vNormals = Array.from({ length: verts.length }, () => ({ x: 0, y: 0, z: 0 }));
+  for (let i = 0; i < tris.length; i++) {
+    const t = tris[i];
+    const p0 = verts[t.v0], p1 = verts[t.v1], p2 = verts[t.v2];
+    const nx = (p1.y - p0.y) * (p2.z - p0.z) - (p1.z - p0.z) * (p2.y - p0.y);
+    const ny = (p1.z - p0.z) * (p2.x - p0.x) - (p1.x - p0.x) * (p2.z - p0.z);
+    const nz = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+    for (const vi of [t.v0, t.v1, t.v2]) {
+      vNormals[vi].x += nx; vNormals[vi].y += ny; vNormals[vi].z += nz;
+    }
+  }
+  for (const n of vNormals) {
+    const len = Math.hypot(n.x, n.y, n.z) || 1;
+    n.x /= len; n.y /= len; n.z /= len;
+  }
+
+  if (exportMode === 'multicolor') {
+    const vXml = verts.map(v => `<vertex x="${v.x.toFixed(4)}" y="${v.y.toFixed(4)}" z="${v.z.toFixed(4)}"/>`).join('\n');
+    const tXml = tris.map((t, i) =>
+      triMat[i] === 1
+        ? `<triangle v1="${t.v0}" v2="${t.v1}" v3="${t.v2}" pid="1" p1="1"/>`
+        : `<triangle v1="${t.v0}" v2="${t.v1}" v3="${t.v2}" pid="1" p1="0"/>`
+    ).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <metadata name="Application">STL-3D-Volumetric-Bambu</metadata>
+  <resources>
+    <basematerials id="1">
+      <base name="Zaklad" displaycolor="${bColor}"/>
+      <base name="Prunik_3D" displaycolor="${pColor}"/>
+    </basematerials>
+    <object id="2" type="model" name="${meshData.name}" pid="1" pindex="0">
+      <mesh>
+        <vertices>
+${vXml}
+        </vertices>
+        <triangles>
+${tXml}
+        </triangles>
+      </mesh>
+    </object>
+  </resources>
+  <build>
+    <item objectid="2"/>
+  </build>
+</model>`;
+  }
+
+  if (exportMode === 'relief') {
+    const outVerts = verts.map(v => ({ ...v }));
+    const offsetVertMap = new Int32Array(verts.length).fill(-1);
+
+    function getOffsetVertex(vi) {
+      if (offsetVertMap[vi] !== -1) return offsetVertMap[vi];
+      const v = verts[vi], n = vNormals[vi];
+      const idx = outVerts.length;
+      outVerts.push({ x: v.x + n.x * reliefMm, y: v.y + n.y * reliefMm, z: v.z + n.z * reliefMm });
+      offsetVertMap[vi] = idx;
+      return idx;
+    }
+
+    const edgePartner = new Map();
+    for (let i = 0; i < tris.length; i++) {
+      const t = tris[i];
+      for (const [a, b] of [[t.v0, t.v1], [t.v1, t.v2], [t.v2, t.v0]]) {
+        const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+        if (!edgePartner.has(key)) edgePartner.set(key, []);
+        edgePartner.get(key).push(i);
+      }
+    }
+
+    const outTrisXml = [];
+    for (let i = 0; i < tris.length; i++) {
+      const t = tris[i];
+      if (triMat[i] === 0) {
+        outTrisXml.push(`<triangle v1="${t.v0}" v2="${t.v1}" v3="${t.v2}" pid="1" p1="0"/>`);
+      } else {
+        const ov0 = getOffsetVertex(t.v0);
+        const ov1 = getOffsetVertex(t.v1);
+        const ov2 = getOffsetVertex(t.v2);
+        outTrisXml.push(`<triangle v1="${ov0}" v2="${ov1}" v3="${ov2}" pid="1" p1="1"/>`);
+
+        for (const [a, b, oa, ob] of [[t.v0, t.v1, ov0, ov1], [t.v1, t.v2, ov1, ov2], [t.v2, t.v0, ov2, ov0]]) {
+          const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+          const partners = edgePartner.get(key) || [];
+          const isBoundary = partners.some(pIdx => pIdx !== i && triMat[pIdx] === 0);
+          if (isBoundary) {
+            if (reliefMm >= 0) {
+              outTrisXml.push(`<triangle v1="${a}" v2="${b}" v3="${ob}" pid="1" p1="1"/>`);
+              outTrisXml.push(`<triangle v1="${a}" v2="${ob}" v3="${oa}" pid="1" p1="1"/>`);
+            } else {
+              outTrisXml.push(`<triangle v1="${b}" v2="${a}" v3="${oa}" pid="1" p1="1"/>`);
+              outTrisXml.push(`<triangle v1="${b}" v2="${oa}" v3="${ob}" pid="1" p1="1"/>`);
+            }
+          }
+        }
+      }
+    }
+
+    const vXml = outVerts.map(v => `<vertex x="${v.x.toFixed(4)}" y="${v.y.toFixed(4)}" z="${v.z.toFixed(4)}"/>`).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <metadata name="Application">STL-3D-Volumetric-Bambu</metadata>
+  <resources>
+    <basematerials id="1">
+      <base name="Zaklad" displaycolor="${bColor}"/>
+      <base name="Prunik_3D_Relief" displaycolor="${pColor}"/>
+    </basematerials>
+    <object id="2" type="model" name="${meshData.name}_relief" pid="1" pindex="0">
+      <mesh>
+        <vertices>
+${vXml}
+        </vertices>
+        <triangles>
+${outTrisXml.join('\n')}
+        </triangles>
+      </mesh>
+    </object>
+  </resources>
+  <build>
+    <item objectid="2"/>
+  </build>
+</model>`;
+  }
+
+  // Sestava dvou dílů (Base + 3D průnikový díl)
+  const baseVXml = meshData.vertices.map(v => `<vertex x="${v.x.toFixed(4)}" y="${v.y.toFixed(4)}" z="${v.z.toFixed(4)}"/>`).join('\n');
+  const baseTXml = meshData.triangles.map(t => `<triangle v1="${t.v0}" v2="${t.v1}" v3="${t.v2}" pid="1" p1="0"/>`).join('\n');
+
+  const patVerts = [];
+  const innerMap = new Int32Array(verts.length).fill(-1);
+  const outerMap = new Int32Array(verts.length).fill(-1);
+  const INSET = -0.65, OUTSET = 0.04;
+
+  function getShellPair(vi) {
+    if (innerMap[vi] !== -1) return [innerMap[vi], outerMap[vi]];
+    const v = verts[vi], n = vNormals[vi];
+    const iIdx = patVerts.length;
+    patVerts.push({ x: v.x + n.x * INSET, y: v.y + n.y * INSET, z: v.z + n.z * INSET });
+    const oIdx = patVerts.length;
+    patVerts.push({ x: v.x + n.x * OUTSET, y: v.y + n.y * OUTSET, z: v.z + n.z * OUTSET });
+    innerMap[vi] = iIdx; outerMap[vi] = oIdx;
+    return [iIdx, oIdx];
+  }
+
+  const edgePartner = new Map();
+  for (let i = 0; i < tris.length; i++) {
+    if (triMat[i] !== 1) continue;
+    const t = tris[i];
+    for (const [a, b] of [[t.v0, t.v1], [t.v1, t.v2], [t.v2, t.v0]]) {
+      const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+      edgePartner.set(key, (edgePartner.get(key) || 0) + 1);
+    }
+  }
+
+  const patTrisXml = [];
+  for (let i = 0; i < tris.length; i++) {
+    if (triMat[i] !== 1) continue;
+    const t = tris[i];
+    const [i0, o0] = getShellPair(t.v0);
+    const [i1, o1] = getShellPair(t.v1);
+    const [i2, o2] = getShellPair(t.v2);
+    patTrisXml.push(`<triangle v1="${o0}" v2="${o1}" v3="${o2}" pid="1" p1="1"/>`);
+    patTrisXml.push(`<triangle v1="${i2}" v2="${i1}" v3="${i0}" pid="1" p1="1"/>`);
+
+    for (const [a, b, ia, oa, ib, ob] of [[t.v0, t.v1, i0, o0, i1, o1], [t.v1, t.v2, i1, o1, i2, o2], [t.v2, t.v0, i2, o2, i0, o0]]) {
+      const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+      if (edgePartner.get(key) === 1) {
+        patTrisXml.push(`<triangle v1="${ia}" v2="${ib}" v3="${ob}" pid="1" p1="1"/>`);
+        patTrisXml.push(`<triangle v1="${ia}" v2="${ob}" v3="${oa}" pid="1" p1="1"/>`);
+      }
+    }
+  }
+
+  if (patVerts.length === 0) {
+    patVerts.push({ x: 0, y: 0, z: 0 }, { x: 0.1, y: 0, z: 0 }, { x: 0, y: 0.1, z: 0 });
+    patTrisXml.push(`<triangle v1="0" v2="1" v3="2" pid="1" p1="1"/>`);
+  }
+
+  const patVXml = patVerts.map(v => `<vertex x="${v.x.toFixed(4)}" y="${v.y.toFixed(4)}" z="${v.z.toFixed(4)}"/>`).join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <metadata name="Application">STL-3D-Volumetric-Bambu</metadata>
+  <resources>
+    <basematerials id="1">
+      <base name="Zaklad" displaycolor="${bColor}"/>
+      <base name="Prunik_3D_Dil" displaycolor="${pColor}"/>
+    </basematerials>
+    <object id="2" type="model" name="${meshData.name}_Base" pid="1" pindex="0">
+      <mesh>
+        <vertices>
+${baseVXml}
+        </vertices>
+        <triangles>
+${baseTXml}
+        </triangles>
+      </mesh>
+    </object>
+    <object id="3" type="model" name="${meshData.name}_3D_Prunik" pid="1" pindex="1">
+      <mesh>
+        <vertices>
+${patVXml}
+        </vertices>
+        <triangles>
+${patTrisXml.join('\n')}
+        </triangles>
+      </mesh>
+    </object>
+    <object id="4" type="model" name="${meshData.name}_Assembly">
+      <components>
+        <component objectid="2"/>
+        <component objectid="3"/>
+      </components>
+    </object>
+  </resources>
+  <build>
+    <item objectid="4"/>
+  </build>
+</model>`;
+}
+
+window.export3MFForBambu = async function() {
+  if (meshData.triangles.length === 0) return;
+  const banner = document.getElementById('statusBanner');
+  banner.textContent = 'Počítám 3D průniky se sítí a generuji .3MF pro Bambu Studio...';
+  banner.style.display = 'block';
+
+  await new Promise(r => setTimeout(r, 30));
+
+  try {
+    const detailLimit = parseFloat(document.getElementById('edgeDetailMm').value);
+    const exportMode = document.getElementById('exportMode3mf').value;
+    const baseHex = document.getElementById('colorBase').value;
+    const patHex = document.getElementById('colorPattern').value;
+    const reliefMm = parseFloat(document.getElementById('reliefMm').value);
+
+    const refined = buildRefined3DPatternMesh(detailLimit);
+    const modelXml = build3MFXml(refined, exportMode, baseHex, patHex, reliefMm);
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+</Types>`;
+
+    const relsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>`;
+
+    const blob = await createZipBlob([
+      { name: '[Content_Types].xml', content: contentTypesXml },
+      { name: '_rels/.rels', content: relsXml },
+      { name: '3D/3dmodel.model', content: modelXml }
+    ]);
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${meshData.name}_3Dprunik_${exportMode}.3mf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } finally {
+    banner.style.display = 'none';
+  }
+};
+
+// ============================================================================
+// UI OVLÁDÁNÍ
+// ============================================================================
+window.toggleWireframe = function() {
+  isWireframe = !isWireframe;
+  document.getElementById('btnWireframe').classList.toggle('active', isWireframe);
+  if (threeWireframe) threeWireframe.visible = isWireframe;
+};
+
+window.onExportModeChanged = function() {
+  const mode = document.getElementById('exportMode3mf').value;
+  document.getElementById('reliefControls').style.display = mode === 'relief' ? 'flex' : 'none';
+};
+
+window.regenerateSeed = function() {
+  randomSeed = Math.floor(Math.random() * 1000000) + 1;
+  updateShaderUniforms();
+};
+
+function updateLabels() {
+  document.getElementById('valScaleMm').textContent = parseFloat(document.getElementById('scaleMm').value).toFixed(1) + ' mm';
+  document.getElementById('valFillRatio').textContent = Math.round(parseFloat(document.getElementById('fillRatio').value) * 100) + '%';
+  document.getElementById('valOffX').textContent = document.getElementById('offX').value + ' mm';
+  document.getElementById('valOffY').textContent = document.getElementById('offY').value + ' mm';
+  document.getElementById('valOffZ').textContent = document.getElementById('offZ').value + ' mm';
+  document.getElementById('valTiltDeg').textContent = document.getElementById('tiltDeg').value + '°';
+  const rel = parseFloat(document.getElementById('reliefMm').value);
+  document.getElementById('valReliefMm').textContent = (rel >= 0 ? '+' : '') + rel.toFixed(2) + ' mm';
+  document.getElementById('valEdgeDetail').textContent = parseFloat(document.getElementById('edgeDetailMm').value).toFixed(2) + ' mm';
+}
+
+document.getElementById('stlFileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => parseSTLBuffer(ev.target.result, file.name);
+  reader.readAsArrayBuffer(file);
+});
+
+initThreeScene();
+loadBuiltInDemo('box');
+</script>
+</body>
+</html>
